@@ -45,6 +45,23 @@ class UdockerContainer(SubprocessBase):
     def cli_exe(self) -> List[str]:
         return self.cfg.get_list("udocker", "exe")
 
+    def _pull_invocation(self, logger: logging.Logger, cleanup: ExitStack) -> Tuple[str, List[str]]:
+        image, invocation = super()._pull_invocation(logger, cleanup)
+        # Check if image already exists locally using `udocker inspect`
+        check_cmd = self.cli_exe + ["inspect", image]
+        try:
+            subprocess.run(
+                check_cmd,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=True,
+            )
+            logger.info(_("udocker image found locally", image=image))
+            return (image, [])  # skip pull
+        except subprocess.CalledProcessError:
+            logger.info(_("udocker image not found locally, will pull", image=image))
+            return (image, invocation)
+
     def _run_invocation(self, logger: logging.Logger, cleanup: ExitStack, image: str) -> List[str]:
         """
         Formulate `udocker run` command-line invocation
